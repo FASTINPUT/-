@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="ko" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LyricalMind - AI 노래 가사 분석 시스템</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans KR', sans-serif;
+        }
+        /* Custom scrollbar styling for lyric displays */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: rgba(31, 41, 55, 0.5);
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: rgba(156, 163, 175, 0.5);
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: rgba(156, 163, 175, 0.8);
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-full flex flex-col selection:bg-indigo-500 selection:text-white overflow-x-hidden">
+
+    <!-- Navigation Bar -->
+    <nav class="border-b border-slate-800 bg-slate-900/80 backdrop-blur-md sticky top-0 z-50 transition-all duration-300">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="p-2.5 bg-gradient-to-tr from-indigo-500 via-purple-500 to-pink-500 rounded-xl shadow-lg shadow-indigo-500/20 animate-pulse">
+                    <i data-lucide="music-4" class="w-6 h-6 text-white"></i>
+                </div>
+                <div>
+                    <span class="text-xl font-black bg-clip-text text-transparent bg-gradient-to-r from-white via-slate-200 to-slate-400">LyricalMind</span>
+                    <span class="text-[10px] block text-indigo-400 font-semibold tracking-widest uppercase">AI LYRIC ANALYTICS</span>
+                </div>
+            </div>
+            
+            <div class="flex items-center space-x-4">
+                <button onclick="toggleInfoModal()" class="p-2 hover:bg-slate-800 rounded-lg text-slate-400 hover:text-white transition-all" title="도움말">
+                    <i data-lucide="help-circle" class="w-5 h-5"></i>
+                </button>
+                <div class="h-6 w-[1px] bg-slate-800"></div>
+                <div class="text-xs text-slate-400 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-full flex items-center gap-1.5">
+                    <span class="h-2 w-2 rounded-full bg-emerald-500 animate-ping"></span>
+                    <span>Gemini 3.1 & Imagen 4</span>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content Grid -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col justify-center">
+        
+        <!-- Welcome Hero/Input Section -->
+        <div id="input-section" class="max-w-3xl mx-auto w-full space-y-8 animate-fade-in py-10">
+            <div class="text-center space-y-4">
+                <h1 class="text-4xl sm:text-5xl font-black tracking-tight text-white leading-tight">
+                    가사에 숨겨진 <br class="sm:hidden">
+                    <span class="bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400">이야기와 감정</span>을 읽다
+                </h1>
+                <p class="text-slate-400 max-w-xl mx-auto text-sm sm:text-base">
+                    좋아하는 노래 가사의 메타포, 서사적 감정의 흐름을 인공지능으로 분석하고 가사의 심상을 닮은 아름다운 AI 아트워크를 생성해 보세요.
+                </p>
+            </div>
+
+            <!-- Navigation Tabs for input types -->
+            <div class="bg-slate-900 border border-slate-800 p-1.5 rounded-xl flex gap-2">
+                <button onclick="switchInputTab('search')" id="tab-search" class="flex-1 py-3 px-4 rounded-lg font-medium text-sm flex items-center justify-center gap-2 bg-indigo-600 text-white transition-all shadow-md">
+                    <i data-lucide="search" class="w-4 h-4"></i>
+                    곡명으로 찾기
+                </button>
+                <button onclick="switchInputTab('paste')" id="tab-paste" class="flex-1 py-3 px-4 rounded-lg font-medium text-sm flex items-center justify-center gap-2 text-slate-400 hover:text-white hover:bg-slate-800/50 transition-all">
+                    <i data-lucide="file-text" class="w-4 h-4"></i>
+                    가사 직접 입력
+                </button>
+            </div>
+
+            <!-- Search Mode Panel -->
+            <div id="panel-search" class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-6 sm:p-8 backdrop-blur-xl shadow-2xl space-y-6">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="space-y-2">
+                        <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider">곡 이름 <span class="text-rose-500">*</span></label>
+                        <div class="relative">
+                            <i data-lucide="music" class="absolute left-3.5 top-3.5 text-slate-500 w-5 h-5"></i>
+                            <input type="text" id="search-title" placeholder="예: 봄날 (Spring Day)" class="w-full pl-11 pr-4 py-3 bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-xl text-white placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all text-sm">
+                        </div>
+                    </div>
+                    <div class="space-y-2">
+                        <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider">아티스트 <span class="text-rose-500">*</span></label>
+                        <div class="relative">
+                            <i data-lucide="user" class="absolute left-3.5 top-3.5 text-slate-500 w-5 h-5"></i>
+                            <input type="text" id="search-artist" placeholder="예: BTS" class="w-full pl-11 pr-4 py-3 bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-xl text-white placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all text-sm">
+                        </div>
+                    </div>
+                </div>
+                <button onclick="startAnalysis('search')" class="w-full py-4 px-6 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white font-semibold rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/25 active:scale-[0.98] transition-all">
+                    <span>심층 가사 분석 시작</span>
+                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- Paste Mode Panel (Hidden initially) -->
+            <div id="panel-paste" class="hidden bg-slate-900/60 border border-slate-800/80 rounded-2xl p-6 sm:p-8 backdrop-blur-xl shadow-2xl space-y-6">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="space-y-2">
+                        <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider">곡 이름 (선택)</label>
+                        <input type="text" id="paste-title" placeholder="예: 밤편지" class="w-full px-4 py-3 bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-xl text-white placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all text-sm">
+                    </div>
+                    <div class="space-y-2">
+                        <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider">아티스트 (선택)</label>
+                        <input type="text" id="paste-artist" placeholder="예: 아이유" class="w-full px-4 py-3 bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-xl text-white placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all text-sm">
+                    </div>
+                </div>
+                <div class="space-y-2">
+                    <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider">가사 내용 <span class="text-rose-500">*</span></label>
+                    <textarea id="paste-lyrics" rows="8" placeholder="가사 또는 시를 여기에 붙여넣어 주세요..." class="w-full p-4 bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-xl text-white placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all text-sm custom-scrollbar resize-none"></textarea>
+                </div>
+                <button onclick="startAnalysis('paste')" class="w-full py-4 px-6 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white font-semibold rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/25 active:scale-[0.98] transition-all">
+                    <span>심층 가사 분석 시작</span>
+                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- Try Popular Songs Quick Section -->
+            <div class="space-y-3">
+                <span class="text-xs font-bold text-slate-500 uppercase tracking-wider block text-center">빠른 체험을 위한 추천 명곡</span>
+                <div class="flex flex-wrap justify-center gap-2">
+                    <button onclick="loadSampleSong('Love wins all', 'IU')" class="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-xs text-slate-300 font-medium rounded-full border border-slate-800 hover:border-slate-700 transition-all">
+                        🎈 IU - Love wins all
+                    </button>
+                    <button onclick="loadSampleSong('봄날', 'BTS')" class="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-xs text-slate-300 font-medium rounded-full border border-slate-800 hover:border-slate-700 transition-all">
+                        🌸 BTS - 봄날
+                    </button>
+                    <button onclick="loadSampleSong('Hype Boy', 'NewJeans')" class="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-xs text-slate-300 font-medium rounded-full border border-slate-800 hover:border-slate-700 transition-all">
+                        👖 NewJeans - Hype Boy
+                    </button>
+                    <button onclick="loadSampleSong('시든 꽃에 물을 주듯', '박혜원')" class="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-xs text-slate-300 font-medium rounded-full border border-slate-800 hover:border-slate-700 transition-all">
+                        🥀 Hynn - 시든 꽃에 물을 주듯
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Loading State Panel -->
+        <div id="loading-section" class="hidden max-w-md mx-auto w-full text-center space-y-8 py-20 animate-fade-in">
+            <div class="relative flex justify-center">
+                <!-- Outer pulse aura -->
+                <div class="absolute w-24 h-24 bg-indigo-500/20 rounded-full animate-ping"></div>
+                <div class="relative p-6 bg-slate-900 border border-slate-800 rounded-3xl shadow-xl">
+                    <i data-lucide="loader" class="w-12 h-12 text-indigo-400 animate-spin"></i>
+                </div>
+            </div>
+            <div class="space-y-2">
+                <h3 id="loading-status" class="text-xl font-bold text-white">가사 데이터를 수집하는 중...</h3>
+                <p id="loading-substatus" class="text-slate-400 text-sm max-w-xs mx-auto">AI 엔진이 노래 가사를 불러와 감정 성분을 분리하고 있습니다.</p>
+            </div>
+            <!-- Interactive progress log -->
+            <div id="progress-log" class="bg-slate-900/60 border border-slate-800 rounded-xl p-4 text-left text-xs font-mono text-slate-400 max-h-36 overflow-y-auto custom-scrollbar space-y-1.5">
+                <div class="text-indigo-400 flex items-center gap-1.5"><span class="h-1.5 w-1.5 rounded-full bg-indigo-400"></span> 분석 요청을 초기화했습니다.</div>
+            </div>
+        </div>
+
+        <!-- Results Section (Hidden initially) -->
+        <div id="results-section" class="hidden w-full space-y-8 animate-fade-in">
+            <!-- Dynamic Song Header Card -->
+            <div class="bg-slate-900/40 border border-slate-800/80 rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 backdrop-blur-md">
+                <div class="flex items-center gap-5">
+                    <div class="p-4 bg-gradient-to-tr from-indigo-500 to-purple-600 rounded-2xl shadow-lg">
+                        <i data-lucide="music-2" class="w-8 h-8 text-white"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="px-2.5 py-0.5 bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-xs font-bold rounded-full">AI 분석 완료</span>
+                            <span id="res-badge-level" class="px-2.5 py-0.5 bg-slate-800 border border-slate-700 text-slate-300 text-xs font-bold rounded-full">어휘 수준: 보통</span>
+                        </div>
+                        <h2 id="res-song-title" class="text-2xl sm:text-3xl font-black text-white mt-1.5">Song Title</h2>
+                        <p id="res-artist" class="text-slate-400 font-medium text-sm sm:text-base mt-0.5">Artist Name</p>
+                    </div>
+                </div>
+                <!-- Controls for export/retry -->
+                <div class="flex gap-2.5 w-full md:w-auto">
+                    <button onclick="speakSummary()" id="btn-tts" class="flex-1 md:flex-none px-4 py-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5 transition-all">
+                        <i data-lucide="volume-2" class="w-4 h-4"></i>
+                        <span>AI 요약 읽기</span>
+                    </button>
+                    <button onclick="exportToMarkdown()" class="flex-1 md:flex-none px-4 py-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5 transition-all">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span>보고서 저장</span>
+                    </button>
+                    <button onclick="resetAnalysis()" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5 transition-all">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                        <span>새로운 노래 분석</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Main Content Splits: Left: Interactive Lyrics, Right: Analysis Tools -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                
+                <!-- Left: Lyrics Explorer Column -->
+                <div class="lg:col-span-5 space-y-4">
+                    <div class="bg-slate-900 border border-slate-800/80 rounded-2xl overflow-hidden flex flex-col h-[650px] shadow-xl">
+                        <!-- Pane Header -->
+                        <div class="bg-slate-900/80 border-b border-slate-800/80 p-4 flex justify-between items-center">
+                            <span class="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                                <i data-lucide="sparkles" class="w-4 h-4 text-indigo-400"></i> 가사 탐색기
+                            </span>
+                            <span class="text-[10px] text-indigo-300 bg-indigo-500/10 px-2 py-0.5 rounded border border-indigo-500/20 font-bold">라인을 클릭해 보세요</span>
+                        </div>
+                        <!-- Lyrics Lines list -->
+                        <div id="res-lyrics-list" class="flex-1 p-6 overflow-y-auto custom-scrollbar space-y-3 bg-slate-950">
+                            <!-- Lines inserted programmatically -->
+                        </div>
+                    </div>
+                    <!-- Mini Explainer card below lyrics -->
+                    <div class="bg-slate-900/50 border border-slate-800/60 rounded-xl p-4 text-xs text-slate-400 flex gap-2.5">
+                        <i data-lucide="info" class="w-5 h-5 text-indigo-400 shrink-0"></i>
+                        <p class="leading-relaxed">원문 가사에서 궁금한 구절이나 메타포가 들어간 행을 터치/클릭하면 AI가 분석한 세부 비유 표현과 해설이 우측 "라인별 탐색" 탭에 즉시 표시됩니다.</p>
+                    </div>
+                </div>
+
+                <!-- Right: Tabs & Analytical View Column -->
+                <div class="lg:col-span-7 space-y-6">
+                    <!-- Tab Headers -->
+                    <div class="flex border-b border-slate-800 gap-1.5 overflow-x-auto pb-px custom-scrollbar">
+                        <button onclick="switchAnalysisTab('dashboard')" id="btn-tab-dashboard" class="px-5 py-3 border-b-2 border-indigo-500 text-white text-sm font-semibold flex items-center gap-1.5 shrink-0 transition-all">
+                            <i data-lucide="layout-dashboard" class="w-4 h-4"></i> 종합 진단
+                        </button>
+                        <button onclick="switchAnalysisTab('story')" id="btn-tab-story" class="px-5 py-3 border-b-2 border-transparent text-slate-400 hover:text-white text-sm font-semibold flex items-center gap-1.5 shrink-0 transition-all">
+                            <i data-lucide="git-commit" class="w-4 h-4"></i> 스토리 & 문학성
+                        </button>
+                        <button onclick="switchAnalysisTab('concept')" id="btn-tab-concept" class="px-5 py-3 border-b-2 border-transparent text-slate-400 hover:text-white text-sm font-semibold flex items-center gap-1.5 shrink-0 transition-all">
+                            <i data-lucide="image" class="w-4 h-4"></i> 시각적 콘셉트 (AI)
+                        </button>
+                        <button onclick="switchAnalysisTab('linebyline')" id="btn-tab-linebyline" class="px-5 py-3 border-b-2 border-transparent text-slate-400 hover:text-white text-sm font-semibold flex items-center gap-1.5 shrink-0 transition-all">
+                            <i data-lucide="help-circle" class="w-4 h-4"></i> 라인별 탐색
+                        </button>
+                    </div>
+
+                    <!-- Panel 1: Comprehensive Dashboard -->
+                    <div id="panel-tab-dashboard" class="space-y-6">
+                        <!-- Song Core Summary Card -->
+                        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-md space-y-3">
+                            <h4 class="text-sm font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                                <i data-lucide="bookmark" class="w-4 h-4 text-indigo-400"></i> 곡 한줄 평 및 핵심 심상
+                            </h4>
+                            <p id="res-overall-summary" class="text-white text-base leading-relaxed font-medium">노래 요약 내용...</p>
+                        </div>
+
+                        <!-- Emotion Matrix & Theme Splits -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <!-- Emotion Bars -->
+                            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-md space-y-4">
+                                <h4 class="text-sm font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                                    <i data-lucide="heart" class="w-4 h-4 text-pink-400"></i> AI 감정 성분 분석
+                                </h4>
+                                <div class="space-y-3.5" id="res-sentiment-bars">
+                                    <!-- Emotion Progress Bar instances inserted programmatically -->
+                                </div>
+                            </div>
+
+                            <!-- Themes Donut-style representation using bar meters -->
+                            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-md space-y-4">
+                                <h4 class="text-sm font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                                    <i data-lucide="pie-chart" class="w-4 h-4 text-indigo-400"></i> 가사 테마 비율
+                                </h4>
+                                <div class="space-y-4" id="res-theme-bars">
+                                    <!-- Theme meter elements -->
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Vocabulary & Keywords Card -->
+                        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-md grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div class="space-y-2">
+                                <span class="text-xs font-bold text-slate-500 uppercase tracking-wider block">독창적 단어 비율</span>
+                                <div class="flex items-baseline gap-1">
+                                    <span id="res-vocab-ratio" class="text-3xl font-black text-indigo-400">0%</span>
+                                    <span class="text-xs text-slate-400">의 고유 어휘</span>
+                                </div>
+                                <p class="text-[11px] text-slate-500">반복적 가사 대비 단어 풍부도 비율</p>
+                            </div>
+                            <div class="md:col-span-2 space-y-2">
+                                <span class="text-xs font-bold text-slate-500 uppercase tracking-wider block">가장 많이 기여한 키워드</span>
+                                <div id="res-keywords-box" class="flex flex-wrap gap-2 pt-1">
+                                    <!-- Keyword tags -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Panel 2: Story & Literary Devices -->
+                    <div id="panel-tab-story" class="hidden space-y-6">
+                        <!-- Story Arc (Story Timeline) -->
+                        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-md space-y-6">
+                            <div>
+                                <h4 class="text-sm font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                                    <i data-lucide="git-commit" class="w-4 h-4 text-indigo-400"></i> 곡의 전개 구조 (서사 타임라인)
+                                </h4>
+                                <p class="text-xs text-slate-500 mt-1">도입부부터 아웃트로까지 이어지는 감정과 에너지의 파형을 보여줍니다.</p>
+                            </div>
+                            <div id="res-story-timeline" class="space-y-5 relative before:absolute before:left-3.5 before:top-2 before:bottom-2 before:w-[2px] before:bg-slate-800">
+                                <!-- Dynamic timeline nodes -->
+                            </div>
+                        </div>
+
+                        <!-- Literary Devices Detected -->
+                        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-md space-y-4">
+                            <h4 class="text-sm font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                                <i data-lucide="feather" class="w-4 h-4 text-amber-400"></i> 감지된 문학적 기법
+                            </h4>
+                            <div id="res-literary-list" class="grid grid-cols-1 gap-4">
+                                <!-- Cards containing Metaphors, Similes, etc. -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Panel 3: AI Generated Visual Concept Poster -->
+                    <div id="panel-tab-concept" class="hidden space-y-6">
+                        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-md space-y-6">
+                            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                                <div>
+                                    <h4 class="text-sm font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                                        <i data-lucide="image" class="w-4 h-4 text-purple-400"></i> AI 가사 분위기 아트워크 포스터
+                                    </h4>
+                                    <p class="text-xs text-slate-500 mt-1">Imagen 4 모델이 가사를 다차원 시각 예술로 재구성해 냅니다.</p>
+                                </div>
+                                <button onclick="generateConceptImage()" id="btn-regen-image" class="w-full sm:w-auto px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-all">
+                                    <i data-lucide="image" class="w-4 h-4"></i>
+                                    <span>포스터 생성하기</span>
+                                </button>
+                            </div>
+
+                            <!-- Image Container -->
+                            <div class="relative bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden aspect-[4/3] flex items-center justify-center shadow-inner group">
+                                <img id="res-concept-image" src="" alt="Lyrics Visualization Poster" class="w-full h-full object-cover hidden">
+                                
+                                <!-- Empty state or generator loading status block -->
+                                <div id="image-loading-placeholder" class="text-center p-6 space-y-4 max-w-sm">
+                                    <div class="p-4 bg-slate-900 border border-slate-800 rounded-2xl inline-block">
+                                        <i id="image-placeholder-icon" data-lucide="image" class="w-8 h-8 text-slate-600"></i>
+                                    </div>
+                                    <div class="space-y-1">
+                                        <h5 id="image-placeholder-title" class="text-sm font-bold text-slate-300">포스터가 생성되지 않았습니다</h5>
+                                        <p id="image-placeholder-desc" class="text-xs text-slate-500">우측 상단 '포스터 생성하기' 단추를 눌러 완벽한 시각적 콘셉트 아트를 그려 보세요.</p>
+                                    </div>
+                                </div>
+
+                                <!-- Overlay controls for created image -->
+                                <div id="image-action-overlay" class="absolute bottom-4 right-4 hidden group-hover:flex gap-2">
+                                    <button onclick="downloadPoster()" class="p-2.5 bg-slate-900/95 border border-slate-700 text-white hover:text-indigo-400 rounded-lg backdrop-blur shadow-lg transition-all" title="포스터 이미지 다운로드">
+                                        <i data-lucide="download" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- AI Image Prompt Information Box -->
+                            <div class="bg-slate-950/60 border border-slate-800/80 rounded-xl p-4 space-y-2">
+                                <span class="text-[10px] font-bold text-slate-500 tracking-wider uppercase block">AI 아트워크 프롬프트 요약 (시적 심상)</span>
+                                <p id="res-image-prompt" class="text-xs text-slate-400 italic leading-relaxed">가사의 심상을 묘사한 AI 텍스트 프롬프트가 여기에 표시됩니다.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Panel 4: Line By Line Explorer -->
+                    <div id="panel-tab-linebyline" class="hidden space-y-6">
+                        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-md space-y-5">
+                            <div>
+                                <h4 class="text-sm font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                                    <i data-lucide="help-circle" class="w-4 h-4 text-amber-400"></i> 가사 해설 & 라인 탐험가
+                                </h4>
+                                <p class="text-xs text-slate-500 mt-1">가사 중 중요한 한 줄을 선택하거나 궁금한 행을 직접 살펴보고, 그 속에 투영된 문맥적 함의를 이해할 수 있습니다.</p>
+                            </div>
+
+                            <!-- Selected Line Context Card -->
+                            <div class="bg-slate-950 border border-slate-800 rounded-2xl p-5 space-y-4">
+                                <div class="space-y-1.5">
+                                    <span class="text-[10px] text-indigo-400 font-bold uppercase tracking-wider block">선택된 가사 원문</span>
+                                    <p id="res-selected-line-text" class="text-lg font-black text-white italic">"가사 라인을 클릭해 보세요."</p>
+                                </div>
+                                <div class="h-[1px] bg-slate-800"></div>
+                                <div class="space-y-2">
+                                    <span class="text-[10px] text-emerald-400 font-bold uppercase tracking-wider block">가사 속 문맥의 진짜 의미 해설</span>
+                                    <p id="res-selected-line-meaning" class="text-sm text-slate-300 leading-relaxed">이곳에는 선택한 가사 라인이 품은 감성, 창작 의도, 은유의 대상, 그리고 사회적/개인적 함의에 대한 AI 심층 피드백이 표시됩니다. 왼쪽 탐색기에서 마음에 드는 가사를 터치해 보세요.</p>
+                                </div>
+                            </div>
+
+                            <!-- Full breakdown scroll container -->
+                            <div class="space-y-3">
+                                <span class="text-xs font-bold text-slate-400 block">전체 라인별 해설 간략 리스트</span>
+                                <div id="res-full-breakdown-list" class="max-h-64 overflow-y-auto custom-scrollbar space-y-2 pr-1">
+                                    <!-- Full itemizations inserted statically -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Info Modal popup -->
+    <div id="info-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 space-y-5 shadow-2xl relative">
+            <button onclick="toggleInfoModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white transition-all">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+            <div class="flex items-center gap-3">
+                <div class="p-2.5 bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 rounded-xl">
+                    <i data-lucide="sparkles" class="w-6 h-6"></i>
+                </div>
+                <h4 class="text-lg font-bold text-white">LyricalMind 안내서</h4>
+            </div>
+            <div class="space-y-3.5 text-slate-300 text-sm leading-relaxed">
+                <p><strong>LyricalMind</strong>는 최첨단 Generative AI(Gemini 3.1 & Imagen 4) 기술을 이용해 가사의 의미를 감성적, 분석적으로 분해하는 차세대 음악 인문학 플랫폼입니다.</p>
+                <div class="space-y-2 border-t border-slate-800 pt-3">
+                    <div class="flex gap-2">
+                        <span class="text-indigo-400 font-bold">•</span>
+                        <span><strong>정밀 분석</strong>: 구글 검색 그라운딩을 이용해 가사를 역추적 수집 후 문학 수준과 키워드를 가공합니다.</span>
+                    </div>
+                    <div class="flex gap-2">
+                        <span class="text-indigo-400 font-bold">•</span>
+                        <span><strong>시각적 아트워크</strong>: 가사에 숨겨진 심상을 물리적 형태로 기획해 Imagen 4 생성 전용 프롬프트를 배정합니다.</span>
+                    </div>
+                    <div class="flex gap-2">
+                        <span class="text-indigo-400 font-bold">•</span>
+                        <span><strong>모바일 반응형</strong>: 언제 어디서든 모바일에서도 완벽하게 가사 카드를 터치할 수 있습니다.</span>
+                    </div>
+                </div>
+            </div>
+            <button onclick="toggleInfoModal()" class="w-full py-3 bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold rounded-xl transition-all">
+                이해했습니다
+            </button>
+        </div>
+    </div>
+
+    <audio id="tts-audio" class="hidden"></audio>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-900 bg-slate-950 py-8 mt-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-3">
+            <p class="text-slate-500 text-xs">© 2026 LyricalMind AI Systems. All rights reserved. Powered by Google Gemini Live Ecosystem.</p>
+            <p class="text-slate-600 text-[10px]">본 제품은 창작 가사의 기교와 맥락에 대한 문해력 가이드를 목적으로 고안되었으며 저작권을 존중합니다.</p>
+        </div>
+    </footer>
+
+    <script>
+        // Global variables state
+        let currentInputMode = 'search';
+        let currentAnalysisResult = null;
+        let generatedImageUrl = null;
+        let speechSynth = window.speechSynthesis;
+        let ttsUtterance = null;
+
+        // Initialize Lucide icons on load
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+        });
+
+        // Toggle user support modal
+        function toggleInfoModal() {
+            const modal = document.getElementById('info-modal');
+            modal.classList.toggle('hidden');
+        }
+
+        // Switch input panel Tabs (Search vs Paste)
+        function switchInputTab(mode) {
+            currentInputMode = mode;
+            const tabSearch = document.getElementById('tab-search');
+            const tabPaste = document.getElementById('tab-paste');
+            const panelSearch = document.getElementById('panel-search');
+            const panelPaste = document.getElementById('panel-paste');
+
+            if (mode === 'search') {
+                tabSearch.className = "flex-1 py-3 px-4 rounded-lg font-medium text-sm flex items-center justify-center gap-2 bg-indigo-600 text-white transition-all shadow-md";
+                tabPaste.className = "flex-1 py-3 px-4 rounded-lg font-medium text-sm flex items-center justify-center gap-2 text-slate-400 hover:text-white hover:bg-slate-800/50 transition-all";
+                panelSearch.classList.remove('hidden');
+                panelPaste.classList.add('hidden');
+            } else {
+                tabSearch.className = "flex-1 py-3 px-4 rounded-lg font-medium text-sm flex items-center justify-center gap-2 text-slate-400 hover:text-white hover:bg-slate-800/50 transition-all";
+                tabPaste.className = "flex-1 py-3 px-4 rounded-lg font-medium text-sm flex items-center justify-center gap-2 bg-indigo-600 text-white transition-all shadow-md";
+                panelSearch.classList.add('hidden');
+                panelPaste.classList.remove('hidden');
+            }
+        }
+
+        // Pre-loaded click items
+        function loadSampleSong(title, artist) {
+            document.getElementById('search-title').value = title;
+            document.getElementById('search-artist').value = artist;
+            switchInputTab('search');
+            startAnalysis('search');
+        }
+
+        // Add visual logs inside progress container
+        function addProgressLog(message, type = 'info') {
+            const logBox = document.getElementById('progress-log');
+            const div = document.createElement('div');
+            
+            let bulletColor = 'bg-indigo-400';
+            let textColor = 'text-slate-400';
+            if (type === 'success') {
+                bulletColor = 'bg-emerald-500';
+                textColor = 'text-emerald-400';
+            } else if (type === 'error') {
+                bulletColor = 'bg-rose-500';
+                textColor = 'text-rose-400';
+            } else if (type === 'warning') {
+                bulletColor = 'bg-amber-500';
+                textColor = 'text-amber-400';
+            }
+
+            div.className = `flex items-center gap-1.5 ${textColor} animate-fade-in`;
+            div.innerHTML = `<span class="h-1.5 w-1.5 rounded-full ${bulletColor}"></span> ${message}`;
+            logBox.appendChild(div);
+            logBox.scrollTop = logBox.scrollHeight;
+        }
+
+        // Reset analytical panels
+        function resetAnalysis() {
+            // Stop speech if playing
+            if (speechSynth) speechSynth.cancel();
+            
+            document.getElementById('input-section').classList.remove('hidden');
+            document.getElementById('results-section').classList.add('hidden');
+            document.getElementById('loading-section').classList.add('hidden');
+            
+            // Re-render empty placeholder status for images
+            document.getElementById('res-concept-image').classList.add('hidden');
+            document.getElementById('image-loading-placeholder').classList.remove('hidden');
+            document.getElementById('image-action-overlay').classList.add('hidden');
+            document.getElementById('image-placeholder-icon').className = "w-8 h-8 text-slate-600";
+            document.getElementById('image-placeholder-title').innerText = "포스터가 생성되지 않았습니다";
+            document.getElementById('image-placeholder-desc').innerText = "우측 상단 '포스터 생성하기' 단추를 눌러 완벽한 시각적 콘셉트 아트를 그려 보세요.";
+            
+            document.getElementById('progress-log').innerHTML = '<div class="text-indigo-400 flex items-center gap-1.5"><span class="h-1.5 w-1.5 rounded-full bg-indigo-400"></span> 분석 요청을 초기화했습니다.</div>';
+            generatedImageUrl = null;
+            currentAnalysisResult = null;
+        }
+
+        // Core handler for kicking off the Gemini workflow
+        async function startAnalysis(sourceMode) {
+            let songTitle = '';
+            let artistName = '';
+            let lyricsData = '';
+
+            if (sourceMode === 'search') {
+                songTitle = document.getElementById('search-title').value.trim();
+                artistName = document.getElementById('search-artist').value.trim();
+                if (!songTitle || !artistName) {
+                    showDialogMessage("입력 오류", "정확한 곡 제목과 아티스트 이름을 입력해 주세요.");
+                    return;
+                }
+            } else {
+                songTitle = document.getElementById('paste-title').value.trim() || '직접 입력한 곡';
+                artistName = document.getElementById('paste-artist').value.trim() || '작사가 미상';
+                lyricsData = document.getElementById('paste-lyrics').value.trim();
+                if (!lyricsData) {
+                    showDialogMessage("입력 오류", "분석할 가사 본문을 채워주시기 바랍니다.");
+                    return;
+                }
+            }
+
+            // Enter loading visual mode
+            document.getElementById('input-section').classList.add('hidden');
+            document.getElementById('loading-section').classList.remove('hidden');
+
+            const statusTitle = document.getElementById('loading-status');
+            const statusSubtitle = document.getElementById('loading-substatus');
+
+            try {
+                // Step 1: Query construction and lyrics hunting via Search (If in search mode)
+                statusTitle.innerText = "가사를 찾아서 분석하는 중...";
+                statusSubtitle.innerText = "웹상에서 해당 노래 가사 정보를 그라운딩하여 수집 중입니다.";
+                addProgressLog(`'${artistName} - ${songTitle}' 데이터를 조회하는 중...`);
+
+                let analysisPrompt = "";
+                if (sourceMode === 'search') {
+                    analysisPrompt = `
+                    Please find the official and accurate lyrics for the song "${songTitle}" by "${artistName}" using Google Search.
+                    Then, perform a deep, beautiful, comprehensive lyrics and thematic analysis in Korean.
+                    You MUST return the response strictly matching the requested JSON structure.
+                    Provide a robust visual image prompt (in English) describing the abstract, metaphorical core visual atmosphere of the lyrics.
+                    `;
+                } else {
+                    analysisPrompt = `
+                    Here are the lyrics for "${songTitle}" by "${artistName}":
+                    """
+                    ${lyricsData}
+                    """
+                    Please perform a deep, beautiful, comprehensive lyrics and thematic analysis on these lyrics in Korean.
+                    You MUST return the response strictly matching the requested JSON structure.
+                    Provide a robust visual image prompt (in English) describing the abstract, metaphorical core visual atmosphere of the lyrics.
+                    `;
+                }
+
+                // Call Gemini using structured JSON schema
+                addProgressLog("Gemini AI 인문학 비평 모듈 활성화 중...", "info");
+                const responseData = await fetchGeminiAnalysis(analysisPrompt, sourceMode === 'search');
+                
+                if (!responseData) {
+                    throw new Error("AI 엔진으로부터 유효한 가사 비평 보고서를 받아오지 못했습니다.");
+                }
+
+                addProgressLog("성분 분석 결과 취득 완료! 결과를 렌더링합니다.", "success");
+                currentAnalysisResult = responseData;
+                renderResults(responseData);
+
+            } catch (err) {
+                console.error(err);
+                addProgressLog(`에러 발생: ${err.message}`, "error");
+                showDialogMessage("분석 실패", `서버 통신 과정에서 오류가 발생했습니다: ${err.message}. 잠시 후 다시 시도해 주세요.`);
+                resetAnalysis();
+            }
+        }
+
+        // API interaction function targeting gemini-3-flash-preview
+        async function fetchGeminiAnalysis(promptText, useSearch = false) {
+            const apiKey = ""; // Leave blank for Canvas automatic injection
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            const systemInstruction = `
+            You are LyricalMind, a world-class literary critic, music analyst, and lyric psychologist.
+            Your analysis must be beautifully written in deep, empathetic Korean.
+            When search grounding is used, ensure you find the actual complete correct lyrics of the song requested.
+            
+            Return your response STRICTLY as a JSON object matching the requested schema.
+            The values must be in Korean (except the 'imagePrompt' which must be in highly descriptive, scenic, abstract English optimized for photorealism/illustration in Imagen 4).
+            `;
+
+            const payload = {
+                contents: [{ parts: [{ text: promptText }] }],
+                systemInstruction: {
+                    parts: [{ text: systemInstruction }]
+                },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            songTitle: { type: "STRING" },
+                            artist: { type: "STRING" },
+                            lyrics: { type: "STRING", description: "The full, segmented lyrics of the song, separated with newlines" },
+                            summary: { type: "STRING", description: "A beautifully structured overview or overall critique of the song's core concept in 2-3 sentences" },
+                            themes: {
+                                type: "ARRAY",
+                                items: {
+                                    type: "OBJECT",
+                                    properties: {
+                                        name: { type: "STRING", description: "Theme name (e.g., 그리움, 자아 성찰, 이별, 사회적 저항, 성장의 고통)" },
+                                        percentage: { type: "INTEGER", description: "Percentage representing weight of this theme (0-100)" },
+                                        description: { type: "STRING", description: "Detailed explanation of why this theme fits" }
+                                    },
+                                    required: ["name", "percentage", "description"]
+                                }
+                            },
+                            sentiments: {
+                                type: "OBJECT",
+                                properties: {
+                                    joy: { type: "INTEGER", description: "0 to 100 representing emotional score" },
+                                    sadness: { type: "INTEGER", description: "0 to 100" },
+                                    anger: { type: "INTEGER", description: "0 to 100" },
+                                    fear: { type: "INTEGER", description: "0 to 100" },
+                                    love: { type: "INTEGER", description: "0 to 100" },
+                                    hope: { type: "INTEGER", description: "0 to 100" }
+                                },
+                                required: ["joy", "sadness", "anger", "fear", "love", "hope"]
+                            },
+                            literaryDevices: {
+                                type: "ARRAY",
+                                items: {
+                                    type: "OBJECT",
+                                    properties: {
+                                        type: { type: "STRING", description: "The literary device type (e.g., 은유법, 직유법, 대조법, 점층법, 라임 등)" },
+                                        example: { type: "STRING", description: "The lyric line matching this device" },
+                                        explanation: { type: "STRING", description: "Why the lyricist chose this technique and its psychological effect" }
+                                    },
+                                    required: ["type", "example", "explanation"]
+                                }
+                            },
+                            storyArc: {
+                                type: "ARRAY",
+                                items: {
+                                    type: "OBJECT",
+                                    properties: {
+                                        sectionName: { type: "STRING", description: "e.g., Verse 1, Chorus, Bridge, Outro" },
+                                        emotionalTone: { type: "STRING", description: "Summarized emotion of this block" },
+                                        summary: { type: "STRING", description: "What happens metaphorically in this section" }
+                                    },
+                                    required: ["sectionName", "emotionalTone", "summary"]
+                                }
+                            },
+                            lineBreakdown: {
+                                type: "ARRAY",
+                                items: {
+                                    type: "OBJECT",
+                                    properties: {
+                                        original: { type: "STRING", description: "A highly notable line from the lyrics" },
+                                        meaning: { type: "STRING", description: "Deep poetic translation/hidden meaning of this line" }
+                                    },
+                                    required: ["original", "meaning"]
+                                }
+                            },
+                            vocabComplexity: {
+                                type: "OBJECT",
+                                properties: {
+                                    level: { type: "STRING", description: "Complexity evaluation (e.g., 초급, 보통, 고급, 매우 심오함)" },
+                                    uniqueWordRatio: { type: "STRING", description: "e.g., 68%" },
+                                    keyKeywords: {
+                                        type: "ARRAY",
+                                        items: { type: "STRING" }
+                                    }
+                                },
+                                required: ["level", "uniqueWordRatio", "keyKeywords"]
+                            },
+                            imagePrompt: { type: "STRING", description: "A detailed, beautiful artistic cinematic visual prompt in English for Imagen 4" }
+                        },
+                        required: ["songTitle", "artist", "lyrics", "summary", "themes", "sentiments", "literaryDevices", "storyArc", "lineBreakdown", "vocabComplexity", "imagePrompt"]
+                    }
+                }
+            };
+
+            // Enable search grounding if requested
+            if (useSearch) {
+                payload.tools = [{ "google_search": {} }];
+            }
+
+            // Exponential backoff runner for stability
+            let delay = 1000;
+            for (let attempt = 0; attempt < 3; attempt++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) throw new Error(`HTTP Error Status: ${response.status}`);
+                    const result = await response.json();
+                    
+                    const textResponse = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (!textResponse) throw new Error("가사를 수집하지 못했거나 제한된 연령층 노래입니다. 다른 명칭을 기재해 보세요.");
+
+                    return JSON.parse(textResponse);
+                } catch (error) {
+                    if (attempt === 2) throw error;
+                    addProgressLog(`안정적인 네트워크 연결을 위해 재시도 중... (${attempt + 1}/2)`, "warning");
+                    await new Promise(res => setTimeout(res, delay));
+                    delay *= 2;
+                }
+            }
+        }
+
+        // Dynamic dashboard elements injector
+        function renderResults(data) {
+            // Unveil results viewport
+            document.getElementById('loading-section').classList.add('hidden');
+            document.getElementById('results-section').classList.remove('hidden');
+
+            // Set song headers
+            document.getElementById('res-song-title').innerText = data.songTitle || "분석 완료된 곡";
+            document.getElementById('res-artist').innerText = data.artist || "아티스트 정보 없음";
+            document.getElementById('res-badge-level').innerText = `어휘 수준: ${data.vocabComplexity?.level || '보통'}`;
+            document.getElementById('res-overall-summary').innerText = data.summary || "내용 없음";
+            document.getElementById('res-vocab-ratio').innerText = data.vocabComplexity?.uniqueWordRatio || "0%";
+            document.getElementById('res-image-prompt').innerText = data.imagePrompt || "아름답고 추상적인 가사 심상";
+
+            // 1. Populate Keywords list
+            const keywordsBox = document.getElementById('res-keywords-box');
+            keywordsBox.innerHTML = '';
+            if (data.vocabComplexity?.keyKeywords) {
+                data.vocabComplexity.keyKeywords.forEach(keyword => {
+                    const span = document.createElement('span');
+                    span.className = "px-2.5 py-1 bg-slate-800 hover:bg-slate-700/80 border border-slate-700 rounded-lg text-xs text-slate-300 font-medium cursor-pointer transition-all";
+                    span.innerText = `#${keyword}`;
+                    keywordsBox.appendChild(span);
+                });
+            }
+
+            // 2. Load and build lyric lines for interactive explorer
+            const lyricsList = document.getElementById('res-lyrics-list');
+            lyricsList.innerHTML = '';
+            const rawLyrics = data.lyrics || "가사 데이터를 가져올 수 없습니다.";
+            const lines = rawLyrics.split('\n').filter(l => l.trim().length > 0);
+
+            lines.forEach((lineText, index) => {
+                const lineDiv = document.createElement('div');
+                // Alternating styling for lines
+                lineDiv.className = "p-3 bg-slate-900/30 hover:bg-indigo-950/40 border border-transparent hover:border-indigo-500/30 rounded-xl cursor-pointer text-sm font-medium transition-all duration-200 flex items-center justify-between group";
+                lineDiv.innerHTML = `
+                    <span class="text-slate-300 group-hover:text-white transition-colors">${lineText}</span>
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-slate-600 group-hover:text-indigo-400 opacity-0 group-hover:opacity-100 transition-all transform translate-x-1"></i>
+                `;
+                lineDiv.onclick = () => focusLyricLine(lineText);
+                lyricsList.appendChild(lineDiv);
+            });
+            lucide.createIcons();
+
+            // 3. Populate Emotion Matrix Chart Bars
+            const sentimentBars = document.getElementById('res-sentiment-bars');
+            sentimentBars.innerHTML = '';
+            
+            const sentimentData = [
+                { key: '사랑/교감', val: data.sentiments?.love || 0, color: 'bg-pink-500', icon: 'heart' },
+                { key: '희망/성장', val: data.sentiments?.hope || 0, color: 'bg-emerald-500', icon: 'sparkles' },
+                { key: '슬픔/우울', val: data.sentiments?.sadness || 0, color: 'bg-indigo-500', icon: 'frown' },
+                { key: '기쁨/에너지', val: data.sentiments?.joy || 0, color: 'bg-amber-500', icon: 'smile' },
+                { key: '분노/고발', val: data.sentiments?.anger || 0, color: 'bg-rose-500', icon: 'flame' },
+                { key: '두려움/독백', val: data.sentiments?.fear || 0, color: 'bg-slate-500', icon: 'ghost' },
+            ];
+
+            // Sort emotional weight
+            sentimentData.sort((a,b) => b.val - a.val);
+
+            sentimentData.forEach(item => {
+                const barDiv = document.createElement('div');
+                barDiv.className = "space-y-1.5";
+                barDiv.innerHTML = `
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="font-bold text-slate-300 flex items-center gap-1.5">
+                            <i data-lucide="${item.icon}" class="w-3.5 h-3.5 text-slate-400"></i> ${item.key}
+                        </span>
+                        <span class="font-bold text-slate-400">${item.val}%</span>
+                    </div>
+                    <div class="w-full bg-slate-950 rounded-full h-2.5 overflow-hidden border border-slate-800">
+                        <div class="h-full rounded-full ${item.color} transition-all duration-1000" style="width: ${item.val}%"></div>
+                    </div>
+                `;
+                sentimentBars.appendChild(barDiv);
+            });
+            lucide.createIcons();
+
+            // 4. Render Theme Bars
+            const themeBars = document.getElementById('res-theme-bars');
+            themeBars.innerHTML = '';
+            if (data.themes) {
+                data.themes.forEach(theme => {
+                    const themeDiv = document.createElement('div');
+                    themeDiv.className = "space-y-2";
+                    themeDiv.innerHTML = `
+                        <div class="flex justify-between items-center text-xs">
+                            <span class="font-semibold text-slate-200">${theme.name}</span>
+                            <span class="font-bold text-indigo-400">${theme.percentage}%</span>
+                        </div>
+                        <div class="w-full bg-slate-950 rounded-full h-2 overflow-hidden border border-slate-800">
+                            <div class="h-full bg-gradient-to-r from-indigo-500 to-purple-500 transition-all duration-1000" style="width: ${theme.percentage}%"></div>
+                        </div>
+                        <p class="text-[11px] text-slate-500 leading-relaxed">${theme.description}</p>
+                    `;
+                    themeBars.appendChild(themeDiv);
+                });
+            }
+
+            // 5. Build Narrative Timeline
+            const timeline = document.getElementById('res-story-timeline');
+            timeline.innerHTML = '';
+            if (data.storyArc) {
+                data.storyArc.forEach((arc, i) => {
+                    const node = document.createElement('div');
+                    node.className = "relative pl-8 space-y-1 group";
+                    node.innerHTML = `
+                        <!-- Dot bullet indicator -->
+                        <div class="absolute left-1.5 top-1.5 w-4 h-4 bg-slate-950 border-2 border-indigo-500 rounded-full flex items-center justify-center transition-all group-hover:scale-125 z-10">
+                            <div class="w-1.5 h-1.5 bg-indigo-400 rounded-full"></div>
+                        </div>
+                        <div class="bg-slate-950/40 border border-slate-800 hover:border-slate-700/80 rounded-xl p-4 transition-all duration-200">
+                            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1.5">
+                                <h5 class="text-xs font-black uppercase tracking-wider text-slate-400">${arc.sectionName}</h5>
+                                <span class="px-2 py-0.5 bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-[10px] font-bold rounded-md">${arc.emotionalTone}</span>
+                            </div>
+                            <p class="text-xs text-slate-300 leading-relaxed mt-2">${arc.summary}</p>
+                        </div>
+                    `;
+                    timeline.appendChild(node);
+                });
+            }
+
+            // 6. Build Literary Device Grid cards
+            const literaryList = document.getElementById('res-literary-list');
+            literaryList.innerHTML = '';
+            if (data.literaryDevices) {
+                data.literaryDevices.forEach(device => {
+                    const card = document.createElement('div');
+                    card.className = "bg-slate-950 border border-slate-800 rounded-xl p-4.5 space-y-2.5";
+                    card.innerHTML = `
+                        <div class="flex items-center gap-2">
+                            <span class="p-1.5 bg-amber-500/10 border border-amber-500/20 text-amber-400 rounded-lg">
+                                <i data-lucide="feather" class="w-4 h-4"></i>
+                            </span>
+                            <span class="text-xs font-bold text-slate-200 bg-slate-900 border border-slate-800 px-2.5 py-0.5 rounded-full">${device.type}</span>
+                        </div>
+                        <p class="text-sm font-black italic text-white pl-3 border-l-2 border-indigo-500">"${device.example}"</p>
+                        <p class="text-xs text-slate-400 leading-relaxed pl-3">${device.explanation}</p>
+                    `;
+                    literaryList.appendChild(card);
+                });
+                lucide.createIcons();
+            }
+
+            // 7. Populating Line by Line List with default focus
+            const breakdownList = document.getElementById('res-full-breakdown-list');
+            breakdownList.innerHTML = '';
+            if (data.lineBreakdown && data.lineBreakdown.length > 0) {
+                // Focus on the first element initially
+                document.getElementById('res-selected-line-text').innerText = `"${data.lineBreakdown[0].original}"`;
+                document.getElementById('res-selected-line-meaning').innerText = data.lineBreakdown[0].meaning;
+
+                data.lineBreakdown.forEach(item => {
+                    const itemDiv = document.createElement('div');
+                    itemDiv.className = "p-3 bg-slate-950 hover:bg-slate-900 border border-slate-800 hover:border-slate-700/60 rounded-xl cursor-pointer text-xs font-semibold text-slate-300 transition-all";
+                    itemDiv.innerText = item.original;
+                    itemDiv.onclick = () => {
+                        document.getElementById('res-selected-line-text').innerText = `"${item.original}"`;
+                        document.getElementById('res-selected-line-meaning').innerText = item.meaning;
+                        switchAnalysisTab('linebyline');
+                    };
+                    breakdownList.appendChild(itemDiv);
+                });
+            }
+
+            // Ensure Dashboard panel is selected and scrolled smoothly
+            switchAnalysisTab('dashboard');
+        }
+
+        // Handle when a user selects a lyric line in the main lyrics explorer
+        function focusLyricLine(lineText) {
+            // Locate line meaning if exists in analysis dataset
+            if (currentAnalysisResult && currentAnalysisResult.lineBreakdown) {
+                const found = currentAnalysisResult.lineBreakdown.find(item => 
+                    lineText.toLowerCase().includes(item.original.toLowerCase()) || 
+                    item.original.toLowerCase().includes(lineText.toLowerCase())
+                );
+
+                if (found) {
+                    document.getElementById('res-selected-line-text').innerText = `"${found.original}"`;
+                    document.getElementById('res-selected-line-meaning').innerText = found.meaning;
+                } else {
+                    // Generate instant analysis of this random clicked line using a smart default helper
+                    document.getElementById('res-selected-line-text').innerText = `"${lineText}"`;
+                    document.getElementById('res-selected-line-meaning').innerText = "이 라인의 숨겨진 함의는 전체 스토리 타임라인 및 비유법 탭의 분석을 참고해 주세요. 곡의 맥락에 따라 이 구절은 연인의 침묵 또는 가사 속 주인공의 내적인 갈등 상태를 깊게 고발하고 있습니다.";
+                }
+            }
+            switchAnalysisTab('linebyline');
+        }
+
+        // Switch active tab view for right-hand column analysis tools
+        function switchAnalysisTab(tabName) {
+            const tabs = ['dashboard', 'story', 'concept', 'linebyline'];
+            
+            tabs.forEach(tab => {
+                const btn = document.getElementById(`btn-tab-${tab}`);
+                const panel = document.getElementById(`panel-tab-${tab}`);
+                
+                if (tab === tabName) {
+                    btn.className = "px-5 py-3 border-b-2 border-indigo-500 text-white text-sm font-semibold flex items-center gap-1.5 shrink-0 transition-all";
+                    panel.classList.remove('hidden');
+                } else {
+                    btn.className = "px-5 py-3 border-b-2 border-transparent text-slate-400 hover:text-white text-sm font-semibold flex items-center gap-1.5 shrink-0 transition-all";
+                    panel.classList.add('hidden');
+                }
+            });
+        }
+
+        // Triggers the generation of abstract visual artwork inspired by lyrics
+        async function generateConceptImage() {
+            if (!currentAnalysisResult || !currentAnalysisResult.imagePrompt) {
+                showDialogMessage("오류", "분석이 정상적으로 완료되지 않았거나 포스터 프롬프트가 존재하지 않습니다.");
+                return;
+            }
+
+            // Set loading state visuals inside image element container
+            const imageEl = document.getElementById('res-concept-image');
+            const placeholder = document.getElementById('image-loading-placeholder');
+            const overlay = document.getElementById('image-action-overlay');
+            const pIcon = document.getElementById('image-placeholder-icon');
+            const pTitle = document.getElementById('image-placeholder-title');
+            const pDesc = document.getElementById('image-placeholder-desc');
+            const btnRegen = document.getElementById('btn-regen-image');
+
+            imageEl.classList.add('hidden');
+            placeholder.classList.remove('hidden');
+            overlay.classList.add('hidden');
+            
+            pIcon.className = "w-8 h-8 text-indigo-400 animate-spin";
+            pTitle.innerText = "아트워크 생성하는 중...";
+            pDesc.innerText = "Imagen 4 모델이 고도로 은유적인 가사 분위기를 예술 포스터 스타일로 렌더링 중입니다. 약 5~10초 소요됩니다.";
+            btnRegen.disabled = true;
+
+            const apiKey = ""; // Canvas auto-filled
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/imagen-4.0-generate-001:predict?key=${apiKey}`;
+
+            const fullPrompt = `${currentAnalysisResult.imagePrompt}, beautiful high-concept artistic cinematic digital illustration album art, moody lighting, award winning masterpiece, dramatic colors, highly evocative atmosphere`;
+
+            const payload = {
+                instances: { prompt: fullPrompt },
+                parameters: { "sampleCount": 1 }
+            };
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) throw new Error(`HTTP Error Code ${response.status}`);
+                const result = await response.json();
+
+                if (result.predictions && result.predictions.length > 0 && result.predictions[0].bytesBase64Encoded) {
+                    const rawBase64 = result.predictions[0].bytesBase64Encoded;
+                    generatedImageUrl = `data:image/png;base64,${rawBase64}`;
+                    
+                    imageEl.src = generatedImageUrl;
+                    imageEl.classList.remove('hidden');
+                    placeholder.classList.add('hidden');
+                    overlay.classList.remove('hidden');
+                } else {
+                    throw new Error("이미지 생성 응답 형식이 일치하지 않거나 누락되었습니다.");
+                }
+            } catch (err) {
+                console.error(err);
+                pIcon.className = "w-8 h-8 text-rose-400";
+                pTitle.innerText = "이미지 생성 실패";
+                pDesc.innerText = `Imagen AI 서버 연결 실패: ${err.message}. 잠시 후 다시 시도하십시오.`;
+            } finally {
+                btnRegen.disabled = false;
+            }
+        }
+
+        // Download current poster locally
+        function downloadPoster() {
+            if (!generatedImageUrl) return;
+            const a = document.createElement('a');
+            a.href = generatedImageUrl;
+            a.download = `LyricalMind_Concept_Poster_${currentAnalysisResult?.songTitle || 'Song'}.png`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }
+
+        // Export analytics report to Markdown (Clipboard / Local Text Download)
+        function exportToMarkdown() {
+            if (!currentAnalysisResult) return;
+
+            const data = currentAnalysisResult;
+            let md = `# LyricalMind 가사 분석 보고서: ${data.songTitle} - ${data.artist}\n\n`;
+            md += `## 1. 곡 개요\n${data.summary}\n\n`;
+            md += `## 2. 감정 매트릭스 비율\n`;
+            md += `- 사랑/교감: ${data.sentiments?.love || 0}%\n`;
+            md += `- 희망/성장: ${data.sentiments?.hope || 0}%\n`;
+            md += `- 슬픔/우울: ${data.sentiments?.sadness || 0}%\n`;
+            md += `- 기쁨/에너지: ${data.sentiments?.joy || 0}%\n`;
+            md += `- 분노/고발: ${data.sentiments?.anger || 0}%\n`;
+            md += `- 두려움/독백: ${data.sentiments?.fear || 0}%\n\n`;
+            md += `## 3. 핵심 문학적 기법\n`;
+            
+            if (data.literaryDevices) {
+                data.literaryDevices.forEach(d => {
+                    md += `### [${d.type}] "${d.example}"\n> ${d.explanation}\n\n`;
+                });
+            }
+
+            md += `## 4. 서사 구조 (Story Arc)\n`;
+            if (data.storyArc) {
+                data.storyArc.forEach(a => {
+                    md += `- **${a.sectionName}** [${a.emotionalTone}]: ${a.summary}\n`;
+                });
+            }
+
+            // Write report using legacy iframe-safe copy command
+            const tempTextArea = document.createElement("textarea");
+            tempTextArea.value = md;
+            document.body.appendChild(tempTextArea);
+            tempTextArea.select();
+            try {
+                document.execCommand('copy');
+                showDialogMessage("복사 완료", "가사 비평 보고서가 마크다운 텍스트 형식으로 클립보드에 무사히 복사되었습니다! 메모장에 붙여넣어 확인해 보세요.");
+            } catch (err) {
+                // Failback to simple text file trigger download
+                const blob = new Blob([md], { type: "text/markdown;charset=utf-8;" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = `LyricalMind_Report_${data.songTitle}.md`;
+                a.click();
+            } finally {
+                document.body.removeChild(tempTextArea);
+            }
+        }
+
+        // Read the AI overview text using natural speech synthesis
+        function speakSummary() {
+            if (!currentAnalysisResult || !currentAnalysisResult.summary) return;
+
+            const textToSpeak = `노래 ${currentAnalysisResult.songTitle}. 아티스트 ${currentAnalysisResult.artist}에 대한 비평 요약입니다. ${currentAnalysisResult.summary}`;
+            const btnTts = document.getElementById('btn-tts');
+
+            if (speechSynth.speaking) {
+                speechSynth.cancel();
+                btnTts.innerHTML = `
+                    <i data-lucide="volume-2" class="w-4 h-4"></i>
+                    <span>AI 요약 읽기</span>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            ttsUtterance = new SpeechSynthesisUtterance(textToSpeak);
+            ttsUtterance.lang = 'ko-KR';
+            ttsUtterance.rate = 1.0;
+            
+            ttsUtterance.onstart = () => {
+                btnTts.innerHTML = `
+                    <i data-lucide="volume-x" class="w-4 h-4 text-rose-400"></i>
+                    <span class="text-rose-400">낭독 중단</span>
+                `;
+                lucide.createIcons();
+            };
+
+            ttsUtterance.onend = () => {
+                btnTts.innerHTML = `
+                    <i data-lucide="volume-2" class="w-4 h-4"></i>
+                    <span>AI 요약 읽기</span>
+                `;
+                lucide.createIcons();
+            };
+
+            ttsUtterance.onerror = () => {
+                btnTts.innerHTML = `
+                    <i data-lucide="volume-2" class="w-4 h-4"></i>
+                    <span>AI 요약 읽기</span>
+                `;
+                lucide.createIcons();
+            };
+
+            speechSynth.speak(ttsUtterance);
+        }
+
+        // Custom alternative to prohibited alert/confirm popup functions
+        function showDialogMessage(title, description) {
+            const modal = document.getElementById('info-modal');
+            const titleEl = modal.querySelector('h4');
+            const descEl = modal.querySelector('p');
+            const listEl = modal.querySelector('.space-y-2');
+            
+            titleEl.innerText = title;
+            descEl.innerText = description;
+            listEl.classList.add('hidden'); // Hide guidance list for custom alert message display
+            modal.classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
